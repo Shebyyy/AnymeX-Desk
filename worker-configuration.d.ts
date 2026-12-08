@@ -15,4 +15,5 @@ interface Env {
   MAINTAINER_ROLE_IDS: string;
   MIN_ACCOUNT_AGE_DAYS: string;
   PUBLIC_SITE_NAME: string;
+  GITHUB_TOKEN?: string;
 }

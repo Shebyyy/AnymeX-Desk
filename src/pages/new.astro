@@ -229,7 +229,7 @@ if (Astro.request.method === 'POST') {
     let isBlocked = false;
     if (kind !== 'suggestion' && appVersion) {
       const kv = env.SESSION as KVNamespace | undefined;
-      const postReleases = await getCachedReleases(kv);
+      const postReleases = await getCachedReleases(kv, (env as { GITHUB_TOKEN?: string }).GITHUB_TOKEN);
       const advisory = checkAppVersionAdvisory({
         channel: releaseChannel,
         version: appVersion,
@@ -369,7 +369,7 @@ const queryKind = Astro.url.searchParams.get('kind') ?? '';
 const kindLocked = queryKind === 'bug' || queryKind === 'suggestion' || queryKind === 'extension';
 
 const kv = env.SESSION as KVNamespace | undefined;
-const releases = await getCachedReleases(kv);
+const releases = await getCachedReleases(kv, (env as { GITHUB_TOKEN?: string }).GITHUB_TOKEN);
 
 // Support direct link pre-selection: ?channel=beta, ?channel=stable, ?channel=preview, or ?beta
 const channelQuery = (
@@ -610,7 +610,7 @@ const CATEGORY_STEP_LABELS: Record<'bug' | 'suggestion' | 'extension', string> =
                   maxlength="32"
                   required
                   value={shown.appVersion}
-                  placeholder={shown.releaseChannel === 'beta' ? 'e.g. 3.1.6+4-beta' : 'e.g. 3.1.7'}
+                  placeholder={shown.releaseChannel === 'beta' ? 'e.g. 3.2.1+1-beta' : 'e.g. 3.2.2'}
                   autocomplete="off"
                   role="combobox"
                   aria-autocomplete="list"
@@ -656,7 +656,7 @@ const CATEGORY_STEP_LABELS: Record<'bug' | 'suggestion' | 'extension', string> =
                   type="text"
                   maxlength="32"
                   value={shown.pluginVersion}
-                  placeholder="e.g. 2.4.0"
+                  placeholder="e.g. 2.7.8"
                   autocomplete="off"
                   role="combobox"
                   aria-autocomplete="list"
@@ -1348,7 +1348,7 @@ const CATEGORY_STEP_LABELS: Record<'bug' | 'suggestion' | 'extension', string> =
         const channel = getSelectedChannel();
         if (appVerInput) {
           appVerInput.value = '';
-          appVerInput.placeholder = channel === 'beta' ? 'e.g. 3.1.6+4-beta' : 'e.g. 3.1.7';
+          appVerInput.placeholder = channel === 'beta' ? 'e.g. 3.2.1+1-beta' : 'e.g. 3.2.2';
         }
         appCombobox?.close();
         updateAppVersionAdvisory();
@@ -1362,7 +1362,7 @@ const CATEGORY_STEP_LABELS: Record<'bug' | 'suggestion' | 'extension', string> =
         if (betaRadio && !betaRadio.checked) {
           betaRadio.checked = true;
           if (appVerInput) {
-            appVerInput.placeholder = 'e.g. 3.1.6+4-beta';
+            appVerInput.placeholder = 'e.g. 3.2.1+1-beta';
           }
         }
       }

@@ -1,8 +1,41 @@
 import { describe, expect, test } from 'bun:test';
-import { getCachedReleases, FALLBACK_RELEASES } from '../../src/lib/github-releases';
+import {
+  getCachedReleases,
+  parseReleasesAtom,
+  resetReleasesMemoryCache,
+} from '../../src/lib/github-releases';
+
+describe('parseReleasesAtom', () => {
+  test('parses release entries including encoded + tags', () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+      <feed xmlns="http://www.w3.org/2005/Atom">
+        <entry>
+          <updated>2026-11-29T20:18:42Z</updated>
+          <link rel="alternate" type="text/html" href="https://github.com/Shebyyy/AnymeX-Preview/releases/tag/v3.2.1%2B1-beta"/>
+          <title>v3.2.1+1-beta</title>
+        </entry>
+        <entry>
+          <updated>2026-11-29T08:02:24Z</updated>
+          <link rel="alternate" type="text/html" href="https://github.com/Shebyyy/AnymeX-Preview/releases/tag/v3.2.1-beta"/>
+          <title>v3.2.1-beta</title>
+        </entry>
+      </feed>`;
+
+    const items = parseReleasesAtom(xml, 'beta');
+    expect(items).toHaveLength(2);
+    expect(items[0]).toMatchObject({
+      tag: 'v3.2.1+1-beta',
+      version: '3.2.1+1-beta',
+      channel: 'beta',
+      isLatest: true,
+    });
+    expect(items[1].isLatest).toBe(false);
+  });
+});
 
 describe('getCachedReleases', () => {
   test('returns valid stable, beta, and plugin release structures with fallbacks', async () => {
+    resetReleasesMemoryCache();
     // Calling with null kv returns data (either fetched or fallback)
     const releases = await getCachedReleases(null);
     expect(releases).toBeDefined();
@@ -22,6 +55,28 @@ describe('getCachedReleases', () => {
     expect(releases.latest.stable?.tag).toMatch(/^v?\d/);
     expect(releases.latest.beta?.tag).toMatch(/^v?\d/);
     expect(releases.latest.plugin?.tag).toMatch(/^v?\d/);
+  });
+
+  test('never writes hardcoded fallbacks to KV when all upstream requests fail', async () => {
+    resetReleasesMemoryCache();
+    const originalFetch = globalThis.fetch;
+    let kvPutCalls = 0;
+    const mockKv = {
+      get: async () => null,
+      put: async () => {
+        kvPutCalls++;
+      },
+    } as unknown as KVNamespace;
+
+    globalThis.fetch = (async () => new Response('rate limited', { status: 403 })) as typeof fetch;
+    try {
+      const releases = await getCachedReleases(mockKv);
+      expect(releases.cachedAt).toBe(0);
+      expect(kvPutCalls).toBe(0);
+    } finally {
+      globalThis.fetch = originalFetch;
+      resetReleasesMemoryCache();
+    }
   });
 
   test('cached releases are served consistently', async () => {

@@ -21,9 +21,10 @@ function json(data: unknown, status = 200) {
  */
 export const GET: APIRoute = async () => {
   const kv = env.SESSION as KVNamespace | undefined;
+  const githubToken = (env as { GITHUB_TOKEN?: string }).GITHUB_TOKEN;
 
   try {
-    const releases = await getCachedReleases(kv);
+    const releases = await getCachedReleases(kv, githubToken);
     return json(releases);
   } catch (err) {
     return json({ error: 'Failed to fetch releases' }, 500);
