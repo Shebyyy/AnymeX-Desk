@@ -160,6 +160,11 @@ function escapeHtml(str: string): string {
     .replace(/>/g, '&gt;');
 }
 
+/** Keep quoted comment handles readable without triggering Telegram mentions. */
+function escapeTelegramQuote(str: string): string {
+  return escapeHtml(str).replace(/@(?=[a-z0-9_.]{2,32}(?![a-z0-9_]))/gi, '@\u200b');
+}
+
 /**
  * Send a DM to a Telegram user via the Telegram Bot API.
  * Uses HTML markup and interactive inline links.
@@ -177,7 +182,7 @@ export async function sendTelegramDm(
   try {
     const authorLine = embed.author ? `👤 <b>${escapeHtml(embed.author)}</b>\n` : '';
     const footerLine = embed.footer ? `\n\n<i>${escapeHtml(embed.footer)}</i>` : '';
-    const descLine = embed.description ? `\n\n<blockquote>${escapeHtml(embed.description)}</blockquote>` : '';
+    const descLine = embed.description ? `\n\n<blockquote>${escapeTelegramQuote(embed.description)}</blockquote>` : '';
     const linkLine = embed.url ? `\n\n🔗 <a href="${embed.url}">View on AnymeX Desk</a>` : '';
 
     const text = `${authorLine}<b>${escapeHtml(embed.title)}</b>${descLine}${footerLine}${linkLine}`.trim();
