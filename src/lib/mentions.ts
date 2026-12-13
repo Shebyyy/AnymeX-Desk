@@ -38,5 +38,22 @@ export async function resolveMentions(
     .from(users)
     .where(inArray(sql`lower(${users.username})`, handles));
 
-  return rows.filter((r) => r.id !== authorId && !alreadyNotified.has(r.id));
+  // A Telegram-only account can remain as a duplicate row after the same
+  // person later links Discord. Prefer the Discord snowflake for a matching
+  // username so one @handle doesn't notify both the old Telegram identity
+  // and the linked account (or emit an invalid <@tg_...> in Discord).
+  const byUsername = new Map<string, (typeof rows)[number]>();
+  for (const row of rows) {
+    const key = row.username.toLowerCase();
+    const current = byUsername.get(key);
+    const isDiscordId = /^\d{17,20}$/.test(row.id);
+    const currentIsDiscordId = current ? /^\d{17,20}$/.test(current.id) : false;
+    if (!current || (isDiscordId && !currentIsDiscordId)) {
+      byUsername.set(key, row);
+    }
+  }
+
+  return [...byUsername.values()].filter(
+    (row) => row.id !== authorId && !alreadyNotified.has(row.id),
+  );
 }
